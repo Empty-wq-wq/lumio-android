@@ -250,10 +250,16 @@ var holidaysError by remember {
     }
 
     OutageRepository.loadSchedule { result ->
-        result.onSuccess {
-            schedule = it
-            error = null
-            loading = false
+    result.onSuccess {
+        schedule = it
+
+        ScheduleReminderPlanner.scheduleReminders(
+            context,
+            it
+        )
+
+        error = null
+        loading = false
         }.onFailure {
             error = it.message ?: "Не удалось загрузить данные"
             loading = false
