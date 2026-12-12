@@ -42,9 +42,30 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+
 @Composable
 fun LumioApp() {
     var selectedTab by remember { mutableIntStateOf(0) }
+
+    var schedule by remember {
+        mutableStateOf<List<ScheduleDay>>(emptyList())
+    }
+
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) {
+        OutageRepository.loadSchedule { result ->
+            result.onSuccess {
+                schedule = it
+                error = null
+                loading = false
+            }.onFailure {
+                error = it.message ?: "Не удалось загрузить расписание"
+                loading = false
+            }
+        }
+    }
 
     MaterialTheme(
         colorScheme = lightColorScheme(
@@ -105,6 +126,7 @@ fun LumioApp() {
         }
     }
 }
+
 
 @Composable
 fun Page(
