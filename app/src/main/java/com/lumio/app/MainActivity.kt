@@ -151,7 +151,13 @@ var historyError by remember {
                 when (selectedTab) {
                     0 -> HomeScreen(schedule, loading, error, ::refreshSchedule)
                     1 -> ScheduleScreen(schedule, loading, error, ::refreshSchedule)
-                    2 -> CalendarScreen()
+                    2 -> CalendarScreen(
+    schedule,
+    changes,
+    loading,
+    historyError,
+    ::refreshSchedule
+)
                     3 -> SettingsScreen()
                 }
             }
