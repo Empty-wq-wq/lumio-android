@@ -183,7 +183,18 @@ fun refreshHolidays() {
                     .padding(padding)
             ) {
                 when (selectedTab) {
-                    0 -> HomeScreen(schedule, loading, error, ::refreshSchedule)
+                    0 -> HomeScreen(
+    schedule = schedule,
+    holidays = holidays,
+    holidaysLoading = holidaysLoading,
+    holidaysError = holidaysError,
+    loading = loading,
+    error = error,
+    onRefresh = {
+        refreshSchedule()
+        refreshHolidays()
+    }
+)
                     1 -> ScheduleScreen(schedule, loading, error, ::refreshSchedule)
                     2 -> CalendarScreen(
     schedule,
@@ -263,12 +274,15 @@ fun HomeScreen(
     onRefresh: () -> Unit
 ) {
     val today = todayKyiv()
-    val todayData = findDay(schedule, today)
-    val dateText = today.format(
-        DateTimeFormatter.ofPattern("d MMMM, EEEE", Locale("ru"))
-    val todayHoliday = holidays.firstOrNull {
+val todayData = findDay(schedule, today)
+
+val dateText = today.format(
+    DateTimeFormatter.ofPattern("d MMMM, EEEE", Locale("ru"))
+)
+
+val todayHoliday = holidays.firstOrNull {
     it.date == today.toString()
-    }
+}
     )
 
     Page {
