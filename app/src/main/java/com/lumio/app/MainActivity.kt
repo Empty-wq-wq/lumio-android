@@ -84,16 +84,6 @@ var historyError by remember {
         }
     }
 }
-            result.onSuccess {
-                schedule = it
-                error = null
-                loading = false
-            }.onFailure {
-                error = it.message ?: "Не удалось загрузить данные"
-                loading = false
-            }
-        }
-    }
 
     LaunchedEffect(Unit) {
         refreshSchedule()
