@@ -59,6 +59,17 @@ fun LumioApp() {
 var historyError by remember {
     mutableStateOf<String?>(null)
 }
+    var holidays by remember {
+    mutableStateOf<List<PublicHoliday>>(emptyList())
+}
+
+var holidaysLoading by remember {
+    mutableStateOf(false)
+}
+
+var holidaysError by remember {
+    mutableStateOf<String?>(null)
+}
     
     fun refreshSchedule() {
     loading = true
@@ -82,6 +93,21 @@ var historyError by remember {
             error = it.message ?: "Не удалось загрузить данные"
             loading = false
         }
+    }
+    fun refreshHolidays() {
+    holidaysLoading = true
+    holidaysError = null
+
+    OutageRepository.loadHolidays(todayKyiv().year) { result ->
+        result.onSuccess {
+            holidays = it
+            holidaysError = null
+            holidaysLoading = false
+        }.onFailure {
+            holidaysError = it.message ?: "Не удалось загрузить праздники"
+            holidaysLoading = false
+        }
+    }
     }
 }
 
