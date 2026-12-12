@@ -267,9 +267,8 @@ val dateText = today.format(
 val todayHoliday = holidays.firstOrNull {
     it.date == today.toString()
 }
-    )
 
-    Page {
+Page {
         Text(
             "Lumio",
             fontSize = 30.sp,
