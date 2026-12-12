@@ -253,10 +253,15 @@ var holidaysError by remember {
     result.onSuccess {
         schedule = it
 
-        ScheduleReminderPlanner.scheduleReminders(
-            context,
-            it
-        )
+ScheduleChangeNotifier.checkForChanges(
+    context,
+    it
+)
+
+ScheduleReminderPlanner.scheduleReminders(
+    context,
+    it
+)
 
         error = null
         loading = false
