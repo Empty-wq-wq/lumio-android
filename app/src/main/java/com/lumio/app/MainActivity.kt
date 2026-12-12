@@ -85,15 +85,32 @@ var holidaysError by remember {
     }
 
     OutageRepository.loadSchedule { result ->
+    result.onSuccess {
+        schedule = it
+        error = null
+        loading = false
+    }.onFailure {
+        error = it.message ?: "Не удалось загрузить данные"
+        loading = false
+    }
+}
+}
+
+fun refreshHolidays() {
+    holidaysLoading = true
+    holidaysError = null
+
+    OutageRepository.loadHolidays(todayKyiv().year) { result ->
         result.onSuccess {
-            schedule = it
-            error = null
-            loading = false
+            holidays = it
+            holidaysError = null
+            holidaysLoading = false
         }.onFailure {
-            error = it.message ?: "Не удалось загрузить данные"
-            loading = false
+            holidaysError = it.message ?: "Не удалось загрузить праздники"
+            holidaysLoading = false
         }
     }
+}
     fun refreshHolidays() {
     holidaysLoading = true
     holidaysError = null
