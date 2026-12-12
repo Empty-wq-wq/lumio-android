@@ -23,6 +23,11 @@
             </intent-filter>
 
         </activity>
+       
+        <receiver
+    android:name=".LumioAlarmReceiver"
+    android:enabled="true"
+    android:exported="false" />
 
     </application>
 
