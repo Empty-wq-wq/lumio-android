@@ -25,6 +25,11 @@ data class ScheduleChange(
     val detectedAt: String
 )
 
+data class PublicHoliday(
+    val date: String,
+    val localName: String,
+    val name: String
+)
 object OutageRepository {
 
     private const val BASE_URL =
