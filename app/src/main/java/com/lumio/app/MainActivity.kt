@@ -386,6 +386,7 @@ fun nextOutage(day: ScheduleDay): Pair<Int, Int>? {
 @Composable
 fun HomeScreen(
     schedule: List<ScheduleDay>,
+    dailyWish: String,
     holidays: List<PublicHoliday>,
     holidaysLoading: Boolean,
     holidaysError: String?,
