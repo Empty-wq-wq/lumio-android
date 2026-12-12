@@ -305,6 +305,7 @@ LaunchedEffect(Unit) {
                     0 -> HomeScreen(
     schedule = schedule,
     holidays = holidays,
+    dailyWish = dailyWish,
     holidaysLoading = holidaysLoading,
     holidaysError = holidaysError,
     loading = loading,
