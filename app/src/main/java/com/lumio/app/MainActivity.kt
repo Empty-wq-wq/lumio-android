@@ -53,12 +53,37 @@ fun LumioApp() {
     var schedule by remember { mutableStateOf<List<ScheduleDay>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
-
+    var changes by remember {
+    mutableStateOf<List<ScheduleChange>>(emptyList())
+}
+var historyError by remember {
+    mutableStateOf<String?>(null)
+}
+    
     fun refreshSchedule() {
-        loading = true
-        error = null
+    loading = true
+    error = null
 
-        OutageRepository.loadSchedule { result ->
+    OutageRepository.loadChanges { result ->
+        result.onSuccess {
+            changes = it
+            historyError = null
+        }.onFailure {
+            historyError = it.message ?: "Не удалось загрузить историю"
+        }
+    }
+
+    OutageRepository.loadSchedule { result ->
+        result.onSuccess {
+            schedule = it
+            error = null
+            loading = false
+        }.onFailure {
+            error = it.message ?: "Не удалось загрузить данные"
+            loading = false
+        }
+    }
+}
             result.onSuccess {
                 schedule = it
                 error = null
