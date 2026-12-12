@@ -154,6 +154,36 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun LumioApp() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val prefs = remember(context) {
+    context.getSharedPreferences("lumio_preferences", android.content.Context.MODE_PRIVATE)
+}
+
+val today = remember {
+    LocalDate.now(KyivZone).toString()
+}
+
+var dailyWish by remember {
+    mutableStateOf("")
+}
+
+LaunchedEffect(Unit) {
+    val savedDate = prefs.getString("wish_date", null)
+    val savedWish = prefs.getString("wish_text", null)
+
+    if (savedDate == today && savedWish != null) {
+        dailyWish = savedWish
+    } else {
+        val newWish = dailyWishes.random()
+
+        prefs.edit()
+            .putString("wish_date", today)
+            .putString("wish_text", newWish)
+            .apply()
+
+        dailyWish = newWish
+    }
+}
     var selectedTab by remember { mutableIntStateOf(0) }
     var schedule by remember { mutableStateOf<List<ScheduleDay>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
