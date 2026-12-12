@@ -406,13 +406,70 @@ fun HomeScreen(
 
         SectionTitle("Праздник дня")
 
-        CardBlock {
+CardBlock {
+    when {
+        holidaysLoading && todayHoliday == null -> {
             Text(
-                "Информация о праздниках появится после подключения календаря.",
+                "Загружаем календарь праздников...",
+                fontSize = 15.sp,
+                color = TextMuted
+            )
+        }
+
+        holidaysError != null && todayHoliday == null -> {
+            Text(
+                "Не удалось загрузить календарь праздников.",
+                fontSize = 15.sp,
+                color = TextMuted
+            )
+        }
+
+        todayHoliday != null -> {
+            var showHolidayInfo by remember(todayHoliday.date) {
+                mutableStateOf(false)
+            }
+
+            Text(
+                todayHoliday.localName.ifBlank { todayHoliday.name },
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                color = DarkTeal,
+                modifier = Modifier.clickable {
+                    showHolidayInfo = !showHolidayInfo
+                }
+            )
+
+            Text(
+                "Государственный праздник Украины",
+                fontSize = 13.sp,
+                color = TextMuted
+            )
+
+            if (showHolidayInfo) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    todayHoliday.name,
+                    fontSize = 14.sp,
+                    color = TextDark
+                )
+            }
+
+            Text(
+                "Нажмите на название, чтобы узнать больше.",
+                fontSize = 12.sp,
+                color = TextMuted
+            )
+        }
+
+        else -> {
+            Text(
+                "Сегодня нет праздников.",
                 fontSize = 15.sp,
                 color = TextDark
             )
         }
+    }
+}
 
         SectionTitle("Пожелание дня")
 
