@@ -421,11 +421,6 @@ Page {
         SectionTitle("Праздник дня")
 
 CardBlock {
-    Text(
-    "Загружено праздников: ${holidays.size}",
-    fontSize = 12.sp,
-    color = TextMuted
-)
     when {
         holidaysLoading && todayHoliday == null -> {
             Text(
