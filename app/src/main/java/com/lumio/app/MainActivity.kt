@@ -112,8 +112,9 @@ var holidaysError by remember {
 }
 
     LaunchedEffect(Unit) {
-        refreshSchedule()
-    }
+    refreshSchedule()
+    refreshHolidays()
+}
 
     MaterialTheme(
         colorScheme = lightColorScheme(
