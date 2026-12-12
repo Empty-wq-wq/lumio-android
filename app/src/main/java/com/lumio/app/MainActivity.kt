@@ -622,15 +622,15 @@ CardBlock {
 
         SectionTitle("Пожелание дня")
 
-        CardBlock {
-            Text(
-                "Желаем вам хорошего дня, крепкого здоровья и приятных новостей.",
-                fontSize = 17.sp,
-                lineHeight = 25.sp,
-                fontWeight = FontWeight.Medium,
-                color = DarkTeal
-            )
-        }
+CardBlock {
+    Text(
+        dailyWish,
+        fontSize = 17.sp,
+        lineHeight = 25.sp,
+        fontWeight = FontWeight.Medium,
+        color = DarkTeal
+    )
+}
 
         RefreshButton(loading, onRefresh)
     }
