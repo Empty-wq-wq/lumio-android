@@ -605,19 +605,20 @@ CardBlock {
             )
 
             Text(
-                "Государственный праздник Украины",
+                "Праздничная дата в Украине",
                 fontSize = 13.sp,
                 color = TextMuted
             )
 
             if (showHolidayInfo) {
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    todayHoliday.name,
-                    fontSize = 14.sp,
-                    color = TextDark
-                )
-            }
+    Spacer(Modifier.height(8.dp))
+    Text(
+        getHolidayDescription(todayHoliday),
+        fontSize = 14.sp,
+        lineHeight = 21.sp,
+        color = TextDark
+    )
+}
 
             Text(
                 "Нажмите на название, чтобы узнать больше.",
