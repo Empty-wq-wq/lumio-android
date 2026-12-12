@@ -16,11 +16,15 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.Offset
+import androidx.compose.ui.graphics.Size
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -32,6 +36,7 @@ private val Amber = Color(0xFFE5A847)
 private val TextDark = Color(0xFF303B38)
 private val TextMuted = Color(0xFF78817B)
 private val Border = Color(0xFFE9E3D7)
+private val KyivZone = ZoneId.of("Europe/Kyiv")
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -42,29 +47,31 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-
 @Composable
 fun LumioApp() {
     var selectedTab by remember { mutableIntStateOf(0) }
-
-    var schedule by remember {
-        mutableStateOf<List<ScheduleDay>>(emptyList())
-    }
-
+    var schedule by remember { mutableStateOf<List<ScheduleDay>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(Unit) {
+    fun refreshSchedule() {
+        loading = true
+        error = null
+
         OutageRepository.loadSchedule { result ->
             result.onSuccess {
                 schedule = it
                 error = null
                 loading = false
             }.onFailure {
-                error = it.message ?: "Не удалось загрузить расписание"
+                error = it.message ?: "Не удалось загрузить данные"
                 loading = false
             }
         }
+    }
+
+    LaunchedEffect(Unit) {
+        refreshSchedule()
     }
 
     MaterialTheme(
@@ -117,8 +124,8 @@ fun LumioApp() {
                     .padding(padding)
             ) {
                 when (selectedTab) {
-                    0 -> HomeScreen()
-                    1 -> ScheduleScreen()
+                    0 -> HomeScreen(schedule, loading, error, ::refreshSchedule)
+                    1 -> ScheduleScreen(schedule, loading, error, ::refreshSchedule)
                     2 -> CalendarScreen()
                     3 -> SettingsScreen()
                 }
@@ -127,11 +134,8 @@ fun LumioApp() {
     }
 }
 
-
 @Composable
-fun Page(
-    content: @Composable ColumnScope.() -> Unit
-) {
+fun Page(content: @Composable ColumnScope.() -> Unit) {
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -145,19 +149,55 @@ fun Page(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
-            Column(content = content)
+            Column(
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                content = content
+            )
         }
     }
 }
 
+fun todayKyiv(): LocalDate = LocalDate.now(KyivZone)
+
+fun findDay(schedule: List<ScheduleDay>, date: LocalDate): ScheduleDay? {
+    return schedule.find { it.day == date.toString() }
+}
+
+fun formatTime(minutes: Int): String {
+    val hour = minutes / 60
+    val minute = minutes % 60
+    return "%02d:%02d".format(hour, minute)
+}
+
+fun isOutageNow(day: ScheduleDay): Boolean {
+    val now = LocalTime.now(KyivZone)
+    val currentMinutes = now.hour * 60 + now.minute
+
+    return day.slots.any { (start, end) ->
+        currentMinutes >= start && currentMinutes < end
+    }
+}
+
+fun nextOutage(day: ScheduleDay): Pair<Int, Int>? {
+    val now = LocalTime.now(KyivZone)
+    val currentMinutes = now.hour * 60 + now.minute
+
+    return day.slots
+        .filter { it.first > currentMinutes }
+        .minByOrNull { it.first }
+}
+
 @Composable
-fun HomeScreen() {
-    val today = LocalDate.now()
+fun HomeScreen(
+    schedule: List<ScheduleDay>,
+    loading: Boolean,
+    error: String?,
+    onRefresh: () -> Unit
+) {
+    val today = todayKyiv()
+    val todayData = findDay(schedule, today)
     val dateText = today.format(
-        DateTimeFormatter.ofPattern(
-            "d MMMM, EEEE",
-            Locale("ru")
-        )
+        DateTimeFormatter.ofPattern("d MMMM, EEEE", Locale("ru"))
     )
 
     Page {
@@ -174,11 +214,9 @@ fun HomeScreen() {
             color = TextMuted
         )
 
-        Spacer(Modifier.height(2.dp))
-
         CardBlock {
             Text(
-                "ТЕКУЩИЙ СТАТУС",
+                "СОСТОЯНИЕ ПО ГРАФИКУ",
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 color = TextMuted
@@ -186,51 +224,80 @@ fun HomeScreen() {
 
             Spacer(Modifier.height(14.dp))
 
-            Row(
-                verticalAlignment = Alignment.CenterVertically
+            if (loading && todayData == null) {
+                Text("Загружаем расписание...", color = TextMuted)
+            } else if (error != null && todayData == null) {
+                Text(
+                    "Не удалось получить расписание",
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = DarkTeal
+                )
+                Text(error, color = TextMuted, fontSize = 13.sp)
+            } else if (todayData == null ||
+                todayData.status == "WaitingForSchedule"
             ) {
-                Box(
-                    modifier = Modifier.size(112.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Canvas(Modifier.fillMaxSize()) {
-                        drawArc(
-                            color = Border,
-                            startAngle = -90f,
-                            sweepAngle = 360f,
-                            useCenter = false,
-                            style = androidx.compose.ui.graphics.drawscope.Stroke(
-                                width = 10.dp.toPx(),
-                                cap = StrokeCap.Round
+                Text(
+                    "График ещё не опубликован",
+                    fontSize = 19.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = DarkTeal
+                )
+                Text(
+                    "Ожидаем обновления от поставщика электроэнергии.",
+                    color = TextMuted,
+                    fontSize = 14.sp
+                )
+            } else {
+                val outage = isOutageNow(todayData)
+                val next = nextOutage(todayData)
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(14.dp)
+                            .background(
+                                if (outage) Amber else Teal,
+                                CircleShape
                             )
-                        )
-                        drawArc(
-                            color = Amber,
-                            startAngle = -90f,
-                            sweepAngle = 90f,
-                            useCenter = false,
-                            style = androidx.compose.ui.graphics.drawscope.Stroke(
-                                width = 10.dp.toPx(),
-                                cap = StrokeCap.Round
-                            )
-                        )
-                    }
+                    )
 
-                    Text("—", fontSize = 30.sp, color = TextMuted)
-                }
+                    Spacer(Modifier.width(10.dp))
 
-                Spacer(Modifier.width(18.dp))
-
-                Column {
                     Text(
-                        "Статус уточняется",
-                        fontSize = 19.sp,
+                        if (outage) "По графику сейчас отключение"
+                        else "По графику сейчас свет должен быть",
+                        fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                         color = DarkTeal
                     )
-                    Spacer(Modifier.height(6.dp))
+                }
+
+                Spacer(Modifier.height(10.dp))
+
+                if (outage) {
+                    val current = todayData.slots.firstOrNull {
+                        val now = LocalTime.now(KyivZone)
+                        val minutes = now.hour * 60 + now.minute
+                        minutes >= it.first && minutes < it.second
+                    }
+
                     Text(
-                        "Ожидаем данные о наличии электричества",
+                        current?.let {
+                            "Плановое отключение до ${formatTime(it.second)}"
+                        } ?: "Плановое отключение",
+                        fontSize = 14.sp,
+                        color = TextMuted
+                    )
+                } else if (next != null) {
+                    Text(
+                        "Ближайшее отключение: ${formatTime(next.first)}",
+                        fontSize = 14.sp,
+                        color = TextMuted
+                    )
+                } else {
+                    Text(
+                        "Больше плановых отключений сегодня нет.",
                         fontSize = 14.sp,
                         color = TextMuted
                     )
@@ -242,6 +309,7 @@ fun HomeScreen() {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("!", fontSize = 23.sp, color = Amber)
                 Spacer(Modifier.width(10.dp))
+
                 Column {
                     Text(
                         "Плановые отключения",
@@ -249,8 +317,17 @@ fun HomeScreen() {
                         fontWeight = FontWeight.SemiBold,
                         color = DarkTeal
                     )
+
                     Text(
-                        "Информация появится после загрузки графика",
+                        if (todayData == null) {
+                            "Информация пока недоступна"
+                        } else if (todayData.status == "WaitingForSchedule") {
+                            "Расписание ещё не опубликовано"
+                        } else if (todayData.slots.isEmpty()) {
+                            "Плановых отключений нет"
+                        } else {
+                            "Сегодня запланировано ${todayData.slots.size} периода отключения"
+                        },
                         fontSize = 14.sp,
                         color = TextMuted
                     )
@@ -260,12 +337,17 @@ fun HomeScreen() {
 
         SectionTitle("Сегодняшний график")
 
-        CardBlock {
-            Text(
-                "Расписание пока загружается",
-                fontSize = 15.sp,
-                color = TextMuted
-            )
+        if (todayData != null && todayData.status == "ScheduleApplies") {
+            ScheduleTimeline(todayData)
+        } else {
+            CardBlock {
+                Text(
+                    if (loading) "Загружаем график..."
+                    else "График на сегодня пока недоступен.",
+                    color = TextMuted,
+                    fontSize = 15.sp
+                )
+            }
         }
 
         SectionTitle("Праздник дня")
@@ -289,11 +371,21 @@ fun HomeScreen() {
                 color = DarkTeal
             )
         }
+
+        RefreshButton(loading, onRefresh)
     }
 }
 
 @Composable
-fun ScheduleScreen() {
+fun ScheduleScreen(
+    schedule: List<ScheduleDay>,
+    loading: Boolean,
+    error: String?,
+    onRefresh: () -> Unit
+) {
+    val today = todayKyiv()
+    val tomorrow = today.plusDays(1)
+
     Page {
         Text(
             "График отключений",
@@ -308,13 +400,46 @@ fun ScheduleScreen() {
             color = TextMuted
         )
 
-        ScheduleDayCard("Сегодня")
-        ScheduleDayCard("Завтра")
+        if (error != null && schedule.isEmpty()) {
+            CardBlock {
+                Text(
+                    "Не удалось загрузить расписание",
+                    fontWeight = FontWeight.Bold,
+                    color = DarkTeal
+                )
+                Text(error, color = TextMuted, fontSize = 13.sp)
+            }
+        }
+
+        ScheduleDateCard(
+            "Сегодня",
+            findDay(schedule, today),
+            loading
+        )
+
+        ScheduleDateCard(
+            "Завтра",
+            findDay(schedule, tomorrow),
+            loading
+        )
+
+        RefreshButton(loading, onRefresh)
+
+        Text(
+            "Информация основана на плановом графике поставщика электроэнергии.",
+            fontSize = 12.sp,
+            color = TextMuted,
+            lineHeight = 18.sp
+        )
     }
 }
 
 @Composable
-fun ScheduleDayCard(title: String) {
+fun ScheduleDateCard(
+    title: String,
+    day: ScheduleDay?,
+    loading: Boolean
+) {
     CardBlock {
         Text(
             title,
@@ -325,55 +450,163 @@ fun ScheduleDayCard(title: String) {
 
         Spacer(Modifier.height(12.dp))
 
-        Text(
-            "График будет показан после подключения источника данных.",
-            fontSize = 15.sp,
-            color = TextMuted,
-            lineHeight = 22.sp
-        )
+        when {
+            day == null && loading -> {
+                Text("Загружаем данные...", color = TextMuted)
+            }
 
-        Spacer(Modifier.height(14.dp))
+            day == null -> {
+                Text("Нет данных за этот день.", color = TextMuted)
+            }
+
+            day.status == "WaitingForSchedule" -> {
+                Text(
+                    "Расписание ещё не опубликовано",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = DarkTeal
+                )
+            }
+
+            day.slots.isEmpty() -> {
+                Text(
+                    "Плановых отключений нет.",
+                    fontSize = 15.sp,
+                    color = Teal
+                )
+            }
+
+            else -> {
+                ScheduleTimeline(day)
+
+                Spacer(Modifier.height(14.dp))
+
+                day.slots.forEachIndexed { index, slot ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            Modifier
+                                .size(9.dp)
+                                .background(Amber, CircleShape)
+                        )
+
+                        Spacer(Modifier.width(10.dp))
+
+                        Text(
+                            "${formatTime(slot.first)} — ${formatTime(slot.second)}",
+                            fontSize = 16.sp,
+                            color = TextDark,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ScheduleTimeline(day: ScheduleDay) {
+    Column {
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(18.dp)
+        ) {
+            drawRoundRect(
+                color = Teal,
+                size = size,
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(
+                    20.dp.toPx()
+                )
+            )
+
+            day.slots.forEach { slot ->
+                val start = slot.first.coerceIn(0, 1440)
+                val end = slot.second.coerceIn(0, 1440)
+
+                if (end > start) {
+                    drawRect(
+                        color = Amber,
+                        topLeft = Offset(
+                            x = size.width * start / 1440f,
+                            y = 0f
+                        ),
+                        size = Size(
+                            width = size.width * (end - start) / 1440f,
+                            height = size.height
+                        )
+                    )
+                }
+            }
+        }
+
+        Spacer(Modifier.height(8.dp))
 
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text("00:00", color = TextMuted, fontSize = 12.sp)
-            Text("06:00", color = TextMuted, fontSize = 12.sp)
-            Text("12:00", color = TextMuted, fontSize = 12.sp)
-            Text("18:00", color = TextMuted, fontSize = 12.sp)
-            Text("24:00", color = TextMuted, fontSize = 12.sp)
+            Text("00:00", color = TextMuted, fontSize = 11.sp)
+            Text("06:00", color = TextMuted, fontSize = 11.sp)
+            Text("12:00", color = TextMuted, fontSize = 11.sp)
+            Text("18:00", color = TextMuted, fontSize = 11.sp)
+            Text("24:00", color = TextMuted, fontSize = 11.sp)
         }
 
-        Spacer(Modifier.height(7.dp))
+        Spacer(Modifier.height(10.dp))
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(13.dp)
-                .background(Border, CircleShape)
-        ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier
-                    .fillMaxWidth()
-                    .height(13.dp)
-                    .background(Color(0xFFE8E3D9), CircleShape)
+                    .size(9.dp)
+                    .background(Teal, CircleShape)
             )
+            Spacer(Modifier.width(6.dp))
+            Text("Свет по графику", fontSize = 12.sp, color = TextMuted)
+
+            Spacer(Modifier.width(16.dp))
+
+            Box(
+                Modifier
+                    .size(9.dp)
+                    .background(Amber, CircleShape)
+            )
+            Spacer(Modifier.width(6.dp))
+            Text("Отключение", fontSize = 12.sp, color = TextMuted)
         }
+    }
+}
 
-        Spacer(Modifier.height(8.dp))
-
+@Composable
+fun RefreshButton(
+    loading: Boolean,
+    onRefresh: () -> Unit
+) {
+    Button(
+        onClick = onRefresh,
+        enabled = !loading,
+        modifier = Modifier.fillMaxWidth(),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = Teal
+        ),
+        shape = RoundedCornerShape(16.dp)
+    ) {
         Text(
-            "Данные пока недоступны",
-            fontSize = 13.sp,
-            color = TextMuted
+            if (loading) "Обновляем..." else "Обновить расписание",
+            fontSize = 15.sp
         )
     }
 }
 
 @Composable
 fun CalendarScreen() {
-    var selectedDate by remember { mutableStateOf(LocalDate.now()) }
+    var selectedDate by remember { mutableStateOf(todayKyiv()) }
+
     val month = selectedDate.format(
         DateTimeFormatter.ofPattern("LLLL yyyy", Locale("ru"))
     )
@@ -414,7 +647,9 @@ fun CalendarScreen() {
                             selectedDate = selectedDate.minusMonths(1)
                         }
                     )
+
                     Spacer(Modifier.width(22.dp))
+
                     Text(
                         "›",
                         fontSize = 30.sp,
@@ -451,36 +686,37 @@ fun CalendarScreen() {
                 Row(Modifier.fillMaxWidth()) {
                     for (day in 0 until 7) {
                         val number = week * 7 + day - offset + 1
+                        val valid = number in 1..days
+                        val isSelected = valid &&
+                            number == selectedDate.dayOfMonth
+
                         Box(
                             modifier = Modifier
                                 .weight(1f)
                                 .aspectRatio(1f)
                                 .padding(2.dp)
                                 .background(
-                                    if (
-                                        number == LocalDate.now().dayOfMonth &&
-                                        selectedDate.month == LocalDate.now().month &&
-                                        selectedDate.year == LocalDate.now().year
-                                    ) Color(0xFFE5EFEB)
+                                    if (isSelected) Color(0xFFE5EFEB)
                                     else Color.Transparent,
                                     RoundedCornerShape(12.dp)
                                 )
                                 .clickable {
-                                    if (number in 1..days) {
-                                        selectedDate = selectedDate.withDayOfMonth(number)
+                                    if (valid) {
+                                        selectedDate =
+                                            selectedDate.withDayOfMonth(number)
                                     }
                                 },
                             contentAlignment = Alignment.Center
                         ) {
-                            if (number in 1..days) {
+                            if (valid) {
                                 Text(
                                     number.toString(),
-                                    color = if (
-                                        number == selectedDate.dayOfMonth
-                                    ) Teal else TextDark,
-                                    fontWeight = if (
-                                        number == selectedDate.dayOfMonth
-                                    ) FontWeight.Bold else FontWeight.Normal
+                                    color = if (isSelected) Teal else TextDark,
+                                    fontWeight = if (isSelected) {
+                                        FontWeight.Bold
+                                    } else {
+                                        FontWeight.Normal
+                                    }
                                 )
                             }
                         }
@@ -502,7 +738,7 @@ fun CalendarScreen() {
             Spacer(Modifier.height(10.dp))
 
             Text(
-                "История отключений появится после подключения данных.",
+                "История отключений за выбранную дату пока не подключена.",
                 fontSize = 15.sp,
                 color = TextMuted,
                 lineHeight = 22.sp
@@ -528,17 +764,11 @@ fun SettingsScreen() {
                 fontWeight = FontWeight.Bold,
                 color = DarkTeal
             )
+
             Spacer(Modifier.height(8.dp))
-            Text(
-                "12.1",
-                fontSize = 16.sp,
-                color = TextDark
-            )
-            Text(
-                "Кривой Рог, Украина",
-                fontSize = 14.sp,
-                color = TextMuted
-            )
+
+            Text("12.1", fontSize = 16.sp, color = TextDark)
+            Text("Кривой Рог, Украина", fontSize = 14.sp, color = TextMuted)
         }
 
         CardBlock {
@@ -548,17 +778,11 @@ fun SettingsScreen() {
                 fontWeight = FontWeight.Bold,
                 color = DarkTeal
             )
+
             Spacer(Modifier.height(8.dp))
-            Text(
-                "Lumio",
-                fontSize = 16.sp,
-                color = TextDark
-            )
-            Text(
-                "Версия 1.0",
-                fontSize = 14.sp,
-                color = TextMuted
-            )
+
+            Text("Lumio", fontSize = 16.sp, color = TextDark)
+            Text("Версия 1.0", fontSize = 14.sp, color = TextMuted)
         }
     }
 }
@@ -574,22 +798,15 @@ fun SectionTitle(title: String) {
 }
 
 @Composable
-fun CardBlock(
-    content: @Composable ColumnScope.() -> Unit
-) {
+fun CardBlock(content: @Composable ColumnScope.() -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(
             containerColor = CardWhite
         ),
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp,
-            Border
-        ),
-        elevation = CardDefaults.cardElevation(
-            defaultElevation = 0.dp
-        )
+        border = androidx.compose.foundation.BorderStroke(1.dp, Border),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(
             modifier = Modifier.padding(18.dp),
