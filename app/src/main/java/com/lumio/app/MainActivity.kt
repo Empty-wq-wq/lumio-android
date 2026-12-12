@@ -266,7 +266,6 @@ val dateText = today.format(
 
 val todayHoliday = holidays.firstOrNull {
     it.date == today.toString()
-    Text("Загружено праздников: ${holidays.size}")
 }
 
 Page {
