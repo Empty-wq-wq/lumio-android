@@ -249,6 +249,9 @@ fun HomeScreen(
     val todayData = findDay(schedule, today)
     val dateText = today.format(
         DateTimeFormatter.ofPattern("d MMMM, EEEE", Locale("ru"))
+    val todayHoliday = holidays.firstOrNull {
+    it.date == today.toString()
+    }
     )
 
     Page {
