@@ -634,12 +634,66 @@ fun RefreshButton(
     }
 }
 
+
+fun findCalendarDay(
+    schedule: List<ScheduleDay>,
+    changes: List<ScheduleChange>,
+    date: LocalDate
+): ScheduleDay? {
+    val scheduled = findDay(schedule, date)
+
+    if (scheduled != null && scheduled.status == "ScheduleApplies") {
+        return scheduled
+    }
+
+    val change = changes
+        .filter { it.day == date.toString() }
+        .maxByOrNull { it.detectedAt }
+
+    if (change != null) {
+        return ScheduleDay(
+            day = date.toString(),
+            status = "ScheduleApplies",
+            slots = change.newSlots
+        )
+    }
+
+    return scheduled
+}
+
+fun hasCalendarRecord(
+    schedule: List<ScheduleDay>,
+    changes: List<ScheduleChange>,
+    date: LocalDate
+): Boolean {
+    return schedule.any {
+        it.day == date.toString() &&
+            it.status == "ScheduleApplies"
+    } || changes.any {
+        it.day == date.toString()
+    }
+}
+
 @Composable
-fun CalendarScreen() {
-    var selectedDate by remember { mutableStateOf(todayKyiv()) }
+fun CalendarScreen(
+    schedule: List<ScheduleDay>,
+    changes: List<ScheduleChange>,
+    loading: Boolean,
+    historyError: String?,
+    onRefresh: () -> Unit
+) {
+    var selectedDate by remember {
+        mutableStateOf(todayKyiv())
+    }
 
     val month = selectedDate.format(
         DateTimeFormatter.ofPattern("LLLL yyyy", Locale("ru"))
+    )
+
+    val selectedDay = findCalendarDay(
+        schedule,
+        changes,
+        selectedDate
     )
 
     Page {
@@ -651,7 +705,7 @@ fun CalendarScreen() {
         )
 
         Text(
-            "История отключений электричества",
+            "Сохранённые графики отключений",
             fontSize = 15.sp,
             color = TextMuted
         )
@@ -694,7 +748,9 @@ fun CalendarScreen() {
 
             Spacer(Modifier.height(16.dp))
 
-            val weekdays = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
+            val weekdays = listOf(
+                "Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"
+            )
 
             Row(Modifier.fillMaxWidth()) {
                 weekdays.forEach {
@@ -702,7 +758,11 @@ fun CalendarScreen() {
                         Modifier.weight(1f),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(it, color = TextMuted, fontSize = 12.sp)
+                        Text(
+                            it,
+                            color = TextMuted,
+                            fontSize = 12.sp
+                        )
                     }
                 }
             }
@@ -718,8 +778,21 @@ fun CalendarScreen() {
                     for (day in 0 until 7) {
                         val number = week * 7 + day - offset + 1
                         val valid = number in 1..days
-                        val isSelected = valid &&
-                            number == selectedDate.dayOfMonth
+
+                        val date = if (valid) {
+                            firstDay.withDayOfMonth(number)
+                        } else {
+                            null
+                        }
+
+                        val isSelected = date == selectedDate
+                        val hasRecord = date?.let {
+                            hasCalendarRecord(schedule, changes, it)
+                        } == true
+
+                        val dayData = date?.let {
+                            findCalendarDay(schedule, changes, it)
+                        }
 
                         Box(
                             modifier = Modifier
@@ -732,51 +805,189 @@ fun CalendarScreen() {
                                     RoundedCornerShape(12.dp)
                                 )
                                 .clickable {
-                                    if (valid) {
-                                        selectedDate =
-                                            selectedDate.withDayOfMonth(number)
+                                    if (date != null) {
+                                        selectedDate = date
                                     }
                                 },
                             contentAlignment = Alignment.Center
                         ) {
                             if (valid) {
-                                Text(
-                                    number.toString(),
-                                    color = if (isSelected) Teal else TextDark,
-                                    fontWeight = if (isSelected) {
-                                        FontWeight.Bold
-                                    } else {
-                                        FontWeight.Normal
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
+                                ) {
+                                    Text(
+                                        number.toString(),
+                                        color = if (isSelected) Teal
+                                        else TextDark,
+                                        fontWeight = if (isSelected) {
+                                            FontWeight.Bold
+                                        } else {
+                                            FontWeight.Normal
+                                        }
+                                    )
+
+                                    if (hasRecord) {
+                                        Spacer(Modifier.height(3.dp))
+
+                                        Box(
+                                            Modifier
+                                                .size(5.dp)
+                                                .background(
+                                                    if (dayData?.slots?.isNotEmpty() == true) {
+                                                        Amber
+                                                    } else {
+                                                        Teal
+                                                    },
+                                                    CircleShape
+                                                )
+                                        )
                                     }
-                                )
+                                }
                             }
                         }
                     }
                 }
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier
+                        .size(8.dp)
+                        .background(Amber, CircleShape)
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    "Есть отключения по графику",
+                    fontSize = 11.sp,
+                    color = TextMuted
+                )
+
+                Spacer(Modifier.width(14.dp))
+
+                Box(
+                    Modifier
+                        .size(8.dp)
+                        .background(Teal, CircleShape)
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    "График без отключений",
+                    fontSize = 11.sp,
+                    color = TextMuted
+                )
             }
         }
 
         CardBlock {
             Text(
                 selectedDate.format(
-                    DateTimeFormatter.ofPattern("d MMMM yyyy", Locale("ru"))
+                    DateTimeFormatter.ofPattern(
+                        "d MMMM yyyy",
+                        Locale("ru")
+                    )
                 ).replaceFirstChar { it.uppercase() },
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
                 color = DarkTeal
             )
 
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
+
+            when {
+                selectedDay == null &&
+                    loading -> {
+                    Text(
+                        "Загружаем данные...",
+                        color = TextMuted
+                    )
+                }
+
+                selectedDay == null -> {
+                    Text(
+                        "За эту дату нет сохранённых данных о графике.",
+                        fontSize = 15.sp,
+                        color = TextMuted,
+                        lineHeight = 22.sp
+                    )
+                }
+
+                selectedDay.status == "WaitingForSchedule" -> {
+                    Text(
+                        "График на эту дату ещё не опубликован.",
+                        fontSize = 15.sp,
+                        color = TextMuted
+                    )
+                }
+
+                selectedDay.slots.isEmpty() -> {
+                    Text(
+                        "По сохранённому графику плановых отключений нет.",
+                        fontSize = 15.sp,
+                        color = Teal
+                    )
+                }
+
+                else -> {
+                    Text(
+                        "Плановые отключения:",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = DarkTeal
+                    )
+
+                    Spacer(Modifier.height(8.dp))
+
+                    selectedDay.slots.forEach { slot ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                Modifier
+                                    .size(9.dp)
+                                    .background(Amber, CircleShape)
+                            )
+
+                            Spacer(Modifier.width(10.dp))
+
+                            Text(
+                                "${formatTime(slot.first)} — ${formatTime(slot.second)}",
+                                fontSize = 16.sp,
+                                color = TextDark
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
 
             Text(
-                "История отключений за выбранную дату пока не подключена.",
-                fontSize = 15.sp,
+                "Данные показывают плановый график, а не подтверждённое фактическое отключение электричества.",
+                fontSize = 12.sp,
                 color = TextMuted,
-                lineHeight = 22.sp
+                lineHeight = 18.sp
             )
+
+            if (historyError != null) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Не удалось обновить историю: $historyError",
+                    fontSize = 12.sp,
+                    color = TextMuted
+                )
+            }
         }
+
+        RefreshButton(loading, onRefresh)
     }
 }
+
 
 @Composable
 fun SettingsScreen() {
