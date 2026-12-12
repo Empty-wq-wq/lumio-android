@@ -31,6 +31,61 @@ data class PublicHoliday(
     val name: String
 )
 object OutageRepository {
+    fun loadHolidays(
+    year: Int,
+    onResult: (Result<List<PublicHoliday>>) -> Unit
+) {
+    val request = Request.Builder()
+        .url("https://date.nager.at/api/v3/PublicHolidays/$year/UA")
+        .get()
+        .build()
+
+    client.newCall(request).enqueue(object : Callback {
+
+        override fun onFailure(call: Call, e: IOException) {
+            mainHandler.post {
+                onResult(Result.failure(e))
+            }
+        }
+
+        override fun onResponse(call: Call, response: Response) {
+            response.use {
+                try {
+                    if (!it.isSuccessful) {
+                        throw IOException("Ошибка загрузки праздников: ${it.code}")
+                    }
+
+                    val body = it.body?.string()
+                        ?: throw IOException("Пустой ответ сервера")
+
+                    val array = org.json.JSONArray(body)
+                    val holidays = mutableListOf<PublicHoliday>()
+
+                    for (i in 0 until array.length()) {
+                        val item = array.getJSONObject(i)
+
+                        holidays.add(
+                            PublicHoliday(
+                                date = item.getString("date"),
+                                localName = item.optString("localName"),
+                                name = item.optString("name")
+                            )
+                        )
+                    }
+
+                    mainHandler.post {
+                        onResult(Result.success(holidays))
+                    }
+
+                } catch (e: Exception) {
+                    mainHandler.post {
+                        onResult(Result.failure(e))
+                    }
+                }
+            }
+        }
+    })
+    }
 
     private const val BASE_URL =
         "https://svet-dlya-tebya-checker.kolaprokopenko8.workers.dev"
