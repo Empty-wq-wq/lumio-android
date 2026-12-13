@@ -52,4 +52,20 @@ object ScheduleChangeNotifier {
                 .apply()
         }
     }
+
+    fun testChangeDetection(
+        context: Context,
+        schedule: List<ScheduleDay>
+    ) {
+        val prefs = context.getSharedPreferences(
+            PREFS_NAME,
+            Context.MODE_PRIVATE
+        )
+
+        prefs.edit()
+            .putString(KEY_SAVED_SCHEDULE, "LUMIO_TEST_CHANGE")
+            .commit()
+
+        checkForChanges(context, schedule)
+    }
 }
