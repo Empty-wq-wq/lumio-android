@@ -1,6 +1,11 @@
 
 package com.lumio.app
 
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.core.app.NotificationManagerCompat
+import androidx.compose.ui.platform.LocalContext
 import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.NetworkType
@@ -1287,8 +1292,17 @@ fun CalendarScreen(
 }
 
 
+
 @Composable
 fun SettingsScreen() {
+    val context = LocalContext.current
+
+    val notificationsEnabled = remember {
+        mutableStateOf(
+            NotificationManagerCompat.from(context).areNotificationsEnabled()
+        )
+    }
+
     Page {
         Text(
             "Настройки",
@@ -1313,6 +1327,83 @@ fun SettingsScreen() {
 
         CardBlock {
             Text(
+                "Работа приложения",
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Bold,
+                color = DarkTeal
+            )
+
+            Spacer(Modifier.height(12.dp))
+
+            Text(
+                "Уведомления",
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = TextDark
+            )
+
+            Text(
+                if (notificationsEnabled.value) "Включены" else "Выключены",
+                fontSize = 14.sp,
+                color = if (notificationsEnabled.value) DarkTeal else TextMuted
+            )
+
+            Spacer(Modifier.height(8.dp))
+
+            Button(
+                onClick = {
+                    val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                    context.startActivity(intent)
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Настроить уведомления")
+            }
+
+            OutlinedButton(
+                onClick = {
+                    notificationsEnabled.value =
+                        NotificationManagerCompat.from(context).areNotificationsEnabled()
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Обновить статус")
+            }
+
+            Spacer(Modifier.height(16.dp))
+
+            Text(
+                "Автозапуск и работа в фоне",
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = TextDark
+            )
+
+            Text(
+                "Проверьте, что автозапуск и работа в фоне разрешены в настройках телефона.",
+                fontSize = 14.sp,
+                color = TextMuted
+            )
+
+            Spacer(Modifier.height(8.dp))
+
+            Button(
+                onClick = {
+                    val intent = Intent(
+                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.parse("package:${context.packageName}")
+                    )
+                    context.startActivity(intent)
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Открыть настройки приложения")
+            }
+        }
+
+        CardBlock {
+            Text(
                 "О приложении",
                 fontSize = 17.sp,
                 fontWeight = FontWeight.Bold,
@@ -1326,6 +1417,7 @@ fun SettingsScreen() {
         }
     }
 }
+
 
 @Composable
 fun SectionTitle(title: String) {
