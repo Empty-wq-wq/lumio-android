@@ -52,8 +52,4 @@ object ScheduleChangeNotifier {
                 .apply()
         }
     }
-
-
-        checkForChanges(context, schedule)
-    }
 }
