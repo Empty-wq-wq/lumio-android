@@ -14,7 +14,7 @@
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
 
         <activity
-            android:name="com.lumio.app.MainActivity"
+            android:name=".MainActivity"
             android:exported="true">
 
             <intent-filter>
@@ -23,11 +23,11 @@
             </intent-filter>
 
         </activity>
-       
+
         <receiver
-    android:name=".LumioAlarmReceiver"
-    android:enabled="true"
-    android:exported="false" />
+            android:name=".LumioAlarmReceiver"
+            android:enabled="true"
+            android:exported="false" />
 
     </application>
 
