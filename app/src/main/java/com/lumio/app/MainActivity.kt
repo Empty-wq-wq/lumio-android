@@ -284,7 +284,7 @@ var holidaysError by remember {
     notificationId = 5002
 )
 
-ScheduleChangeNotifier.testChangeDetection(
+ScheduleChangeNotifier.checkForChanges(
     context,
     it
 )
