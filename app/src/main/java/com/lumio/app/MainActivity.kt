@@ -277,6 +277,12 @@ var holidaysError by remember {
     OutageRepository.loadSchedule { result ->
     result.onSuccess {
         schedule = it
+        NotificationHelper.showNotification(
+    context = context,
+    title = "Тест Lumio",
+    message = "Проверка уведомлений об изменении графика.",
+    notificationId = 5002
+)
 
 ScheduleChangeNotifier.testChangeDetection(
     context,
