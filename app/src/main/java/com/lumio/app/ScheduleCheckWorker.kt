@@ -87,6 +87,10 @@ class ScheduleCheckWorker(
         private const val BASE_URL =
             "https://svet-dlya-tebya-checker.kolaprokopenko8.workers.dev"
 
-        private val client = OkHttpClient()
+        private val client = OkHttpClient.Builder()
+    .connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
+    .readTimeout(20, java.util.concurrent.TimeUnit.SECONDS)
+    .writeTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
+    .build()
     }
 }
