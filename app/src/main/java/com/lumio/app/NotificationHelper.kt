@@ -104,17 +104,11 @@ object NotificationHelper {
         ) as AlarmManager
 
         if (
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-            !alarmManager.canScheduleExactAlarms()
-        ) {
-            return
-        }
-
-        alarmManager.setExactAndAllowWhileIdle(
-            AlarmManager.RTC_WAKEUP,
-            triggerTime,
-            pendingIntent
-        )
+            alarmManager.setAndAllowWhileIdle(
+    AlarmManager.RTC_WAKEUP,
+    triggerTime,
+    pendingIntent
+)
     }
 }
 
