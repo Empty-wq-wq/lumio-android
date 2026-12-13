@@ -203,6 +203,7 @@ WorkManager.getInstance(applicationContext)
     )
         setContent {
         LumioApp()
+        }
     }
 }
 
