@@ -183,7 +183,25 @@ class MainActivity : ComponentActivity() {
         )
     }
 
-    setContent {
+    val constraints = Constraints.Builder()
+    .setRequiredNetworkType(NetworkType.CONNECTED)
+    .build()
+
+val workRequest =
+    PeriodicWorkRequestBuilder<ScheduleCheckWorker>(
+        20,
+        TimeUnit.MINUTES
+    )
+        .setConstraints(constraints)
+        .build()
+
+WorkManager.getInstance(applicationContext)
+    .enqueueUniquePeriodicWork(
+        "lumio_schedule_check",
+        ExistingPeriodicWorkPolicy.UPDATE,
+        workRequest
+    )
+        setContent {
         LumioApp()
     }
 }
