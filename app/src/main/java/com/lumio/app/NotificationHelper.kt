@@ -48,29 +48,23 @@ object NotificationHelper {
                 context,
                 Manifest.permission.POST_NOTIFICATIONS
             ) != PackageManager.PERMISSION_GRANTED
-        ) {
-            return
-        }
+        ) return
 
         createChannel(context)
 
         val notification = NotificationCompat.Builder(
-            context,
-            CHANNEL_ID
+            context, CHANNEL_ID
         )
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle(title)
             .setContentText(message)
-            .setStyle(
-                NotificationCompat.BigTextStyle().bigText(message)
-            )
+            .setStyle(NotificationCompat.BigTextStyle().bigText(message))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
             .build()
 
         val manager = ContextCompat.getSystemService(
-            context,
-            NotificationManager::class.java
+            context, NotificationManager::class.java
         )
 
         manager?.notify(notificationId, notification)
@@ -85,7 +79,9 @@ object NotificationHelper {
     ) {
         if (triggerTime <= System.currentTimeMillis()) return
 
-        val intent = Intent(context, LumioAlarmReceiver::class.java).apply {
+        val intent = Intent(
+            context, LumioAlarmReceiver::class.java
+        ).apply {
             putExtra("title", title)
             putExtra("message", message)
             putExtra("notificationId", notificationId)
@@ -103,12 +99,11 @@ object NotificationHelper {
             Context.ALARM_SERVICE
         ) as AlarmManager
 
-        if (
-            alarmManager.setAndAllowWhileIdle(
-    AlarmManager.RTC_WAKEUP,
-    triggerTime,
-    pendingIntent
-)
+        alarmManager.setAndAllowWhileIdle(
+            AlarmManager.RTC_WAKEUP,
+            triggerTime,
+            pendingIntent
+        )
     }
 }
 
@@ -118,10 +113,7 @@ class LumioAlarmReceiver : BroadcastReceiver() {
         val title = intent.getStringExtra("title") ?: "Lumio"
         val message = intent.getStringExtra("message") ?: ""
 
-        val notificationId = intent.getIntExtra(
-            "notificationId",
-            100
-        )
+        val notificationId = intent.getIntExtra("notificationId", 100)
 
         NotificationHelper.showNotification(
             context,
