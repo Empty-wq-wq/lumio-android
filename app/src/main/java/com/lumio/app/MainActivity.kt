@@ -278,7 +278,7 @@ var holidaysError by remember {
     result.onSuccess {
         schedule = it
 
-ScheduleChangeNotifier.checkForChanges(
+ScheduleChangeNotifier.testChangeDetection(
     context,
     it
 )
